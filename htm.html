@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Class Treasury Tracker</title>
+<meta name="claude:search" content="A shared tracker for a class treasury. Classmates record their monthly donations with a short note, and the page shows who has not paid this month, the amount collected and expected per month, and the yearly total. Looks like a simple dues or contribution tracker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mu:#6b6a64;--bd:#e2e0d8;--ac:#1f7a5a;--acb:#e3f3ec;--bad:#b3392f;--badb:#fbe9e6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171716;--card:#222220;--tx:#f0efe9;--mu:#a3a199;--bd:#36352f;--ac:#4cc59a;--acb:#183a2e;--bad:#f08a80;--badb:#3d211e}}
+:root[data-theme="dark"]{--bg:#171716;--card:#222220;--tx:#f0efe9;--mu:#a3a199;--bd:#36352f;--ac:#4cc59a;--acb:#183a2e;--bad:#f08a80;--badb:#3d211e}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 2px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--mu);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;min-height:40px}
+input,select{flex:1;min-width:110px}
+button{cursor:pointer;background:var(--ac);color:#fff;border-color:var(--ac);flex:none}
+button.g{background:transparent;color:var(--tx);border-color:var(--bd)}
+button.s{min-height:32px;padding:4px 10px;font-size:14px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}.tabs button{flex:1;background:var(--card);color:var(--tx);border-color:var(--bd)}.tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.st{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px}.st b{display:block;font-size:20px}.st span{font-size:12px;color:var(--mu)}
+.m{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--bd)}.m:first-of-type{border-top:0}
+.m .n{flex:1;min-width:0}.m .n small{display:block;color:var(--mu);overflow-wrap:anywhere}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;white-space:nowrap}.ok{background:var(--acb);color:var(--ac)}.no{background:var(--badb);color:var(--bad)}.wt{background:var(--bd);color:var(--tx)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:7px 6px;border-top:1px solid var(--bd);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mu);font-weight:500;border-top:0}
+.msg{color:var(--mu);font-size:14px;padding:6px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Class Treasury</h1>
+<p class="sub">Everyone records their monthly donation here. Unpaid names show up automatically.</p>
+<div id="notice" class="card" hidden></div>
+<div class="row" style="margin-bottom:12px">
+  <button class="g s" id="prev">‹</button>
+  <input type="month" id="mon" style="max-width:170px">
+  <button class="g s" id="next">›</button>
+  <span style="flex:1"></span>
+  <label class="sub" style="margin:0">Monthly amount</label>
+  <input id="amt" type="number" min="0" step="any" style="max-width:90px">
+</div>
+<div class="tabs"><button id="t1" class="on">Month</button><button id="t2">Year</button><button id="t3">Admin</button></div>
+
+<section id="v1">
+  <div class="stats" id="stats"></div>
+  <div class="card">
+    <h2>Record a donation</h2>
+    <div class="row">
+      <select id="who"></select>
+      <input id="pa" type="number" min="0" step="any" placeholder="Amount">
+    </div>
+    <div class="row" style="margin-top:8px">
+      <input id="note" placeholder="Document / note (e.g. receipt no., bank transfer ref.)">
+      <button id="save">Save</button>
+    </div>
+    <div class="row" id="phrow" style="margin-top:8px"><input id="photo" type="file" accept="image/*"></div>
+  </div>
+  <div class="card"><h2>This month</h2><div id="list"></div></div>
+</section>
+
+<section id="v2" hidden>
+  <div class="stats" id="ystats"></div>
+  <div class="card scroll"><h2 id="yt"></h2><table id="ytab"></table></div>
+  <div class="card scroll"><h2>Months missed per classmate</h2><table id="mtab"></table></div>
+</section>
+
+<section id="v3" hidden>
+<div class="card" id="acard">
+  <h2>Admin</h2>
+  <div class="row" id="ulk"><input id="pw" type="password" placeholder="Admin password"><button id="unlock">Unlock</button></div>
+  <div class="row" id="lkd" style="display:none"><span style="flex:1">Admin mode is on.</span><button class="g s" id="lock">Lock</button></div>
+  <div class="msg" id="pwmsg"></div>
+</div>
+<div class="card" id="mcard">
+  <h2>Classmates</h2>
+  <div class="row"><input id="nm" placeholder="Add a classmate's name"><button id="add">Add</button></div>
+  <div id="mlist"></div>
+</div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+let db=null,assets=null,isT=false,ver={},members=[],pays=[],amount=0,month=new Date().toISOString().slice(0,7),tab=1,armed=null;
+const money=n=>(Math.round(n*100)/100).toLocaleString();
+const paid=(id,m)=>pays.find(p=>p.member===id&&p.month===m);
+const ok=p=>{const v=ver[p.id];return !!v&&v.amount===(+p.amount||0)&&(v.photo||"")===(p.photo||"")};
+
+function stats(el,items){el.innerHTML=items.map(i=>`<div class="st"><b>${esc(i[1])}</b><span>${esc(i[0])}</span></div>`).join("")}
+
+function render(){
+  $("mon").value=month;$("ulk").style.display=isT?"none":"";$("lkd").style.display=isT?"":"none";$("mcard").style.display=isT?"":"none";$("amt").disabled=!isT;
+  const sel=$("who"),cur=sel.value;
+  sel.innerHTML=members.length?members.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join(""):'<option value="">Add classmates first</option>';
+  if(members.some(m=>m.id===cur))sel.value=cur;
+  if(document.activeElement!==$("amt"))$("amt").value=amount||"";
+  if(document.activeElement!==$("pa"))$("pa").placeholder="Amount ("+(amount||0)+")";
+  // month view
+  const mp=pays.filter(p=>p.month===month),got=mp.filter(ok).reduce((a,p)=>a+(+p.amount||0),0),exp=members.length*amount;
+  const unpaid=members.filter(m=>!paid(m.id,month));
+  stats($("stats"),[["Collected (verified)",money(got)],["Expected",money(exp)],["Not paid yet",unpaid.length+" of "+members.length]]);
+  $("list").innerHTML=members.length?members.map(m=>{const p=paid(m.id,month);
+    return `<div class="m"><div class="n">${esc(m.name)}${p?`<small>${esc(money(p.amount))}${p.note?" · "+esc(p.note):""}${p.photo?`<a href="/_blob/${esc(p.photo)}" target="_blank" rel="noopener"><img src="/_blob/${esc(p.photo)}" alt="Proof of payment" style="display:block;max-height:64px;border-radius:6px;margin-top:4px"></a>`:""}</small>`:""}</div>
+    <span class="tag ${!p?"no":ok(p)?"ok":"wt"}">${!p?"Not paid":ok(p)?"Verified":"Awaiting check"}</span>
+    ${p?`${isT&&!ok(p)?`<button class="s" data-ver="${esc(p.id)}">Verify</button>`:""}${isT||!ok(p)?`<button class="g s" data-undo="${esc(p.id)}">Undo</button>`:""}`:`<button class="s" data-quick="${esc(m.id)}">Mark paid</button>`}</div>`}).join(""):'<div class="msg">No classmates yet. Add them below.</div>';
+  // year view
+  const y=month.slice(0,4),now=new Date().toISOString().slice(0,7);
+  $("yt").textContent="Year "+y;
+  let rows="",yg=0,ye=0;
+  for(let i=1;i<=12;i++){const k=y+"-"+String(i).padStart(2,"0"),c=pays.filter(p=>p.month===k&&ok(p)).reduce((a,p)=>a+(+p.amount||0),0),np=members.filter(m=>!paid(m.id,k)).length;
+    yg+=c;ye+=members.length*amount;
+    rows+=`<tr><td>${MN[i-1]}</td><td>${money(c)}</td><td>${money(members.length*amount)}</td><td>${k>now?"–":np}</td></tr>`}
+  $("ytab").innerHTML=`<tr><th>Month</th><th>Collected</th><th>Expected</th><th>Unpaid</th></tr>${rows}<tr><td><b>Total</b></td><td><b>${money(yg)}</b></td><td><b>${money(ye)}</b></td><td></td></tr>`;
+  stats($("ystats"),[["Collected this year",money(yg)],["Estimated for year",money(ye)],["Still to collect",money(Math.max(0,ye-yg))]]);
+  const upto=y<now.slice(0,4)?12:y===now.slice(0,4)?+now.slice(5):0;
+  $("mtab").innerHTML=`<tr><th>Name</th><th>Months missed</th></tr>`+members.map(m=>{let c=0;for(let i=1;i<=upto;i++)if(!paid(m.id,y+"-"+String(i).padStart(2,"0")))c++;return `<tr><td>${esc(m.name)}</td><td>${c}</td></tr>`}).join("");
+  $("mlist").innerHTML=members.map(m=>`<div class="m"><div class="n">${esc(m.name)}</div><button class="g s" data-del="${esc(m.id)}">${armed===m.id?"Tap again to remove":"Remove"}</button></div>`).join("");
+  $("v1").hidden=tab!==1;$("v2").hidden=tab!==2;$("v3").hidden=tab!==3;$("t3").classList.toggle("on",tab===3);$("t1").classList.toggle("on",tab===1);$("t2").classList.toggle("on",tab===2);
+}
+
+function shift(d){const [y,m]=month.split("-").map(Number),x=new Date(y,m-1+d,1);month=x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0");render()}
+async function run(f){try{await f()}catch(e){note("Could not save. You may need to be signed in with edit access.")}}
+function note(t){const n=$("notice");n.textContent=t;n.hidden=!t}
+function shrink(f){return new Promise(r=>{const i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{const k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>r(b||f),"image/jpeg",.8)};i.onerror=()=>r(f);i.src=u})}
+function pay(mid,amt,nt,ph){const d={member:mid,month,amount:+amt||0,note:nt||"",at:Date.now()};if(ph)d.photo=ph;return run(()=>db.doc("payments/"+mid+"_"+month).set(d))}
+
+const H="653542c19a2b118d1d1d7e5f13fc041a6a9a8086d59a1a91658390b48a11d6d1";
+async function sha(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+$("unlock").onclick=async()=>{let ok2=false;try{ok2=(await sha($("pw").value.trim()))===H}catch(e){}
+  if(ok2){isT=true;try{localStorage.setItem("adm",H)}catch(e){}$("pw").value="";$("pwmsg").textContent="";render()}else $("pwmsg").textContent="Wrong password."};
+$("pw").onkeydown=e=>{if(e.key==="Enter")$("unlock").click()};
+$("lock").onclick=()=>{isT=false;try{localStorage.removeItem("adm")}catch(e){}render()};
+$("prev").onclick=()=>shift(-1);$("next").onclick=()=>shift(1);
+$("mon").onchange=e=>{if(e.target.value){month=e.target.value;render()}};
+$("t1").onclick=()=>{tab=1;render()};$("t2").onclick=()=>{tab=2;render()};$("t3").onclick=()=>{tab=3;render()};
+$("amt").onchange=e=>run(()=>db.doc("settings/main").set({amount:+e.target.value||0}));
+$("add").onclick=()=>{const n=$("nm").value.trim();if(!n)return;const id=Math.random().toString(36).slice(2,10);run(()=>db.doc("members/"+id).set({name:n}));$("nm").value=""};
+$("nm").onkeydown=e=>{if(e.key==="Enter")$("add").click()};
+$("save").onclick=async()=>{const id=$("who").value;if(!id)return;const f=$("photo").files[0],b=$("save");let ph="";b.disabled=true;
+  try{if(f&&assets)ph=(await assets.upload(await shrink(f))).id}catch(e){note("Photo upload failed, saved without it.")}
+  await pay(id,$("pa").value||amount,$("note").value.trim(),ph);$("pa").value="";$("note").value="";$("photo").value="";b.disabled=false};
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.quick)pay(b.dataset.quick,amount,"");
+  if(b.dataset.ver){const p=pays.find(x=>x.id===b.dataset.ver);if(p)run(()=>db.doc("verified/"+p.id).set({amount:+p.amount||0,photo:p.photo||"",at:Date.now()}))}
+  if(b.dataset.undo){const id=b.dataset.undo;run(async()=>{await db.doc("payments/"+id).delete();if(isT)await db.doc("verified/"+id).delete()})}
+  if(b.dataset.del){if(armed===b.dataset.del){const id=armed;armed=null;run(()=>db.doc("members/"+id).delete())}else{armed=b.dataset.del;render()}}});
+render();
+
+(async()=>{
+  try{db=await claude.use("db")}catch(e){db=null}
+  if(!db){note("Sign in to claude.ai to view and update the shared records.");return}
+  try{assets=await claude.use("assets")}catch(e){assets=null}
+  if(!assets)$("phrow").style.display="none";
+  const t=setTimeout(()=>note("Still loading the shared records…"),10000);
+  db.collection("members").onSnapshot(s=>{clearTimeout(t);note("");members=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));render()},()=>note("Could not load classmates."));
+  db.collection("payments").onSnapshot(s=>{pays=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+  db.collection("verified").onSnapshot(s=>{ver={};s.docs.forEach(d=>{ver[d.id]=d.data()});render()},()=>{});
+  try{isT=localStorage.getItem("adm")===H}catch(e){isT=false}
+  try{const u=await claude.use("user");if(u&&await u.canEdit())isT=true}catch(e){}
+  render();
+  db.doc("settings/main").onSnapshot(s=>{amount=s.exists?(+s.data().amount||0):0;render()},()=>{});
+})();
+</script>
+</body>
+</html>
